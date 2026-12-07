@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <Version>1.0.4</Version>
+    <Product>音匣 SoundVault</Product>
+    <AssemblyTitle>音匣 SoundVault</AssemblyTitle>
+      <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 1.0.4.5：核心库抽出去（索引/语义/指纹/CLAP/词表/日志/路径），App 只做界面与外壳 -->
+    <ProjectReference Include="..\SoundVault.Core\SoundVault.Core.csproj" />
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <!-- 赞赏码：文件存在才打包，缺省不影响构建 -->
+  <ItemGroup Condition="Exists('Assets\support-wechat.png')">
+    <Resource Include="Assets\support-wechat.png" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('Assets\support-alipay.png')">
+    <Resource Include="Assets\support-alipay.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\logo-256.png" />
+  </ItemGroup>
+
+  <!-- v1.0.4.4：VST3 原生桥随主程序一起输出（文件不存在时跳过，其它功能不受影响） -->
+  <ItemGroup Condition="Exists('..\SoundVault.Vst.Native\build\SoundVault.Vst.Native.dll')">
+    <None Include="..\SoundVault.Vst.Native\build\SoundVault.Vst.Native.dll" Link="SoundVault.Vst.Native.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.14" />
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.20.1" />
+    <PackageReference Include="TinyPinyin.Net" Version="1.0.2" />
+    <PackageReference Include="XamlMcp.Wpf" Version="1.0.0-preview.3" />
+  </ItemGroup>
+
+</Project>

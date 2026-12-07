@@ -1,0 +1,36 @@
+name: ci
+
+# 音匣 1.0.4.5：把"能编、能测、硬指标不退化"钉在 CI 上
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 装 .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: 还原
+        run: dotnet restore src/SoundVault.App/SoundVault.App.csproj
+
+      - name: 编译（Release）
+        run: dotnet build src/SoundVault.App/SoundVault.App.csproj -c Release --nologo
+
+      - name: 单测
+        run: dotnet run --project tests/SoundVault.Tests -c Release --nologo
+
+      - name: UI 硬指标（写死颜色 / FontSize 字面量 / 靠左按钮行 …）
+        run: python tools/ui-audit/ui-audit.py
+
+      - name: 死代码扫描（只报告，不拦截）
+        continue-on-error: true
+        run: python tools/code-audit/deadcode-members.py

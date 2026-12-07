@@ -1,4 +1,4 @@
-name: build
+﻿name: build
 
 on:
   push:
@@ -35,32 +35,46 @@ jobs:
       - name: 断言测试
         run: dotnet run --project "${{ steps.ver.outputs.dir }}/tests/SoundVault.Tests" -c Release
 
-      - name: 发布单文件 exe
+      - name: UI 硬指标（找不到 python 就跳过，不让它卡构建）
+        shell: pwsh
+        run: |
+          $py = Get-Command python -ErrorAction SilentlyContinue
+          if (-not $py) { $py = Get-Command python3 -ErrorAction SilentlyContinue }
+          if (-not $py) { $py = Get-Command py -ErrorAction SilentlyContinue }
+          if (-not $py) {
+            Write-Host "没装 python，跳过 UI 硬指标检查" -ForegroundColor Yellow
+            return
+          }
+          & $py.Source "${{ steps.ver.outputs.dir }}/tools/ui-audit/ui-audit.py"
+          if ($LASTEXITCODE -ne 0) { throw "UI 硬指标未通过（硬门槛不为 0）" }
+
+      - name: 发布主程序（框架依赖 + 文件夹）
         shell: pwsh
         run: |
           $dir = "${{ steps.ver.outputs.dir }}"
           $ver = "${{ steps.ver.outputs.version }}"
-          dotnet publish "$dir/src/SoundVault.App" -c Release -r win-x64 --self-contained `
-            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
-            -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=$ver -o dist
-          Copy-Item dist/SoundVault.App.exe dist/音匣.exe -Force
+          dotnet publish "$dir/src/SoundVault.App" -c Release `
+            -p:SelfContained=false -p:RollForward=LatestMajor -p:Version=$ver -o dist/app
+          if ($LASTEXITCODE -ne 0) { throw "app publish failed" }
+          Copy-Item dist/app/SoundVault.App.exe dist/app/音匣.exe -Force
 
-      - name: 发布安装包
+      - name: 发布安装包（自带 payload）
         shell: pwsh
         run: |
           $dir = "${{ steps.ver.outputs.dir }}"
           $ver = "${{ steps.ver.outputs.version }}"
-          dotnet publish "$dir/src/SoundVault.Setup" -c Release -r win-x64 --self-contained `
-            -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true `
-            -p:IncludeNativeLibrariesForSelfExtract=true -p:Version=$ver -o dist
-            Copy-Item "dist/音匣安装包.exe" "dist/SoundVault-$ver-Setup.exe" -Force
-
+          # 安装器把 _local\build\payload.zip 作为资源内嵌；CI 里先手工打一份
+          New-Item -ItemType Directory -Force -Path "$dir/_local/build" | Out-Null
+          Compress-Archive -Path "dist/app/*" -DestinationPath "$dir/_local/build/payload.zip" -CompressionLevel Optimal
+          dotnet publish "$dir/src/SoundVault.Setup" -c Release `
+            -p:SelfContained=false -p:PublishSingleFile=true -p:Version=$ver -o dist/setup
+          if ($LASTEXITCODE -ne 0) { throw "installer publish failed" }
+          Copy-Item "dist/setup/音匣安装包.exe" "dist/SoundVault-$ver-Setup.exe" -Force
 
       - name: 上传产物
         uses: actions/upload-artifact@v4
         with:
           name: SoundVault-${{ steps.ver.outputs.version }}-win-x64
           path: |
-            dist/音匣.exe
             dist/SoundVault-${{ steps.ver.outputs.version }}-Setup.exe
           if-no-files-found: warn
