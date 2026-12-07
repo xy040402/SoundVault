@@ -1,0 +1,15 @@
+音匣 UI 检查（规范 §9）  根目录：D:\deepseek harness workspace\SoundVault\v1.0.4\src\SoundVault.App
+
+| 指标 | 现值 | 阈值 |
+|---|---|---|
+| 写死颜色 | 0 | 0 |
+| FontSize 字面量 | 0 | 0 |
+| CornerRadius 字面量 | 0 | 0 |
+| Button ControlTemplate | 1 | 1 |
+| Panel.ZIndex 字面量 | 0 | 0 |
+| 靠左按钮行 | 0 | 0 |
+| Margin 组合 | 17 | ≤20 |
+| Margin 4px 网格 | 100.0% | ≥95% |
+| Padding 组合 | 6 | ≤10 |
+
+硬门槛全部通过 ✓
