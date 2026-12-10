@@ -151,6 +151,19 @@ public sealed class Store
     public uint HotKeyVk { get; set; }
     public string HotKeyName { get; set; } = "";
 
+    /// <summary>
+    /// 快捷浮窗的宽度 / 高度（DIP，用前会强制落 4px 网格并夹进屏幕工作区）。
+    /// 老配置里没有这两个字段 → 用默认 900×620（= 原设计尺寸）。
+    /// </summary>
+    public double QuickWidth { get; set; } = 900;
+    public double QuickHeight { get; set; } = 620;
+
+    /// <summary>快捷浮窗：拖到 DAW / 资源管理器松手后自动隐藏（默认关）。</summary>
+    public bool QuickAutoHideOnDrag { get; set; }
+
+    /// <summary>快捷浮窗：鼠标悬停约 150ms 自动试听，离开列表即停（默认关）。</summary>
+    public bool QuickHoverPreview { get; set; }
+
     /// <summary>列表视图里名称列的宽度（可拖动）。</summary>
     public double NameColWidth { get; set; } = 220;
 
