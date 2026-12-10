@@ -271,6 +271,12 @@ Console.WriteLine("LlmPrompt");
     void LlmCheck(string name, bool ok, string? detail) => Check(name, ok, detail);
     SoundVault.Tests.LlmPromptTests.Run(LlmCheck);
 }
+// ── PR1 快捷浮窗（尺寸 4px 网格 / 工作区夹紧 / 配置默认值 / 播放态）──
+Console.WriteLine("QuickWindow");
+{
+    void QuickCheck(string name, bool ok, string? detail) => Check(name, ok, detail);
+    SoundVault.Tests.QuickWindowTests.Run(QuickCheck);
+}
 Console.WriteLine($"通过 {pass}，失败 {fail}");
 if (fail > 0)
 {

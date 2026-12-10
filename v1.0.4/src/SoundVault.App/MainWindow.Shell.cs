@@ -51,9 +51,17 @@ public partial class MainWindow
 
             Closing += (_, e) =>
             {
-                if (_quitting || !_store.TrayEnabled) return;
-                e.Cancel = true;
-                HideToTray();
+                // 托盘常驻：× 只是收进托盘，别真关
+                if (!_quitting && _store.TrayEnabled)
+                {
+                    e.Cancel = true;
+                    HideToTray();
+                    return;
+                }
+
+                // 真退出：隐藏着的 QuickWindow 没有 Owner，ShutdownMode.OnLastWindowClose
+                // 下它会拦住进程退出（僵尸进程还占着全局热键），所以先停播再显式关掉
+                CloseQuickWindow();
             };
 
             if (Environment.GetEnvironmentVariable("SV_SUPPORT_SHOT") is string shotPath && shotPath != "")
@@ -247,8 +255,22 @@ public partial class MainWindow
         HotKey.Unregister();
         _tray?.Dispose();
         _tray = null;
-        _quick?.Close();
+        CloseQuickWindow();
         Application.Current.Shutdown();
+    }
+
+    /// <summary>
+    /// 关掉藏在后台的快捷浮窗：它没有 Owner，只要还活着，进程就不会退出。
+    /// 先停播（Dismiss）再 Close，两句都包 try —— 退出路径上不许再抛。
+    /// </summary>
+    private void CloseQuickWindow()
+    {
+        var quick = _quick;
+        _quick = null;
+        if (quick is null) return;
+
+        try { quick.Dismiss(); } catch { }
+        try { quick.Close(); } catch { }
     }
 
     // ── 快捷搜索（全库）──────────────────────────────────────
@@ -258,17 +280,45 @@ public partial class MainWindow
         if (_quick is null)
         {
             _quick = new QuickWindow();
-            _quick.Bind(QuickSearch, QuickPlay);
+            _quick.Bind(QuickSearch, new QuickWindow.AudioBridge
+            {
+                Play = QuickPlay,
+                Pause = QuickPause,
+                Resume = QuickResume,
+                Stop = QuickStop
+            });
+
+            // 浮窗里的两个开关 / 拖角尺寸：改了就落盘（都默认关，老配置缺字段也还是关）
+            _quick.OptionsChanged += (autoHideOnDrag, hoverPreview) =>
+            {
+                _store.QuickAutoHideOnDrag = autoHideOnDrag;
+                _store.QuickHoverPreview = hoverPreview;
+                _store.Save();
+                Log.Info("快捷搜索", $"选项 拖出后隐藏={autoHideOnDrag} 悬停试听={hoverPreview}");
+            };
+            _quick.SizeCommitted += (width, height) =>
+            {
+                _store.QuickWidth = width;
+                _store.QuickHeight = height;
+                _store.Save();
+                Log.Info("快捷搜索", $"尺寸 {width:0}×{height:0}");
+            };
+
+            // 播完（单次模式 / 外部停播）要浮窗把播放态和 Hint 复位；事件在音频线程上
+            _audio.PlaybackEnded += () =>
+                Dispatcher.BeginInvoke(new Action(() => _quick?.NotifyPlaybackEnded()));
         }
 
-        // 热键一次开、再按一次关
+        // 热键一次开、再按一次关：关的时候必须把循环试听一起停掉
         if (_quick.IsVisible)
         {
-            _quick.Hide();
+            _quick.Dismiss();
             Log.Action("shell", "quick-close");
             return;
         }
 
+        _quick.ApplyOptions(_store.QuickWidth, _store.QuickHeight,
+                            _store.QuickAutoHideOnDrag, _store.QuickHoverPreview);
         _quick.Refresh();
         _quick.PlaceAtCursor();
         _quick.Show();
@@ -323,13 +373,43 @@ public partial class MainWindow
         return list;
     }
 
-    private void QuickPlay(string path)
+    /// <summary>浮窗循环试听：返回 false（解码 / 设备失败）时浮窗自己复位播放态并提示。</summary>
+    private bool QuickPlay(string path)
     {
         try
         {
-            _audio.Play(path, loop: true);
+            if (!_audio.Play(path, loop: true)) return false;
             PlayerLabel.Text = System.IO.Path.GetFileName(path);
+            return true;
         }
-        catch (Exception ex) { Log.Warn("快捷搜索", "播放失败", ex); }
+        catch (Exception ex)
+        {
+            Log.Warn("快捷搜索", "播放失败", ex);
+            return false;
+        }
+    }
+
+    /// <summary>浮窗「暂停」：引擎的 Pause 是淡出（不出声但保留播放头），Resume 再淡回来。</summary>
+    private void QuickPause()
+    {
+        try { _audio.Pause(); }
+        catch (Exception ex) { Log.Warn("快捷搜索", "暂停失败", ex); }
+    }
+
+    private void QuickResume()
+    {
+        try { _audio.Resume(); }
+        catch (Exception ex) { Log.Warn("快捷搜索", "继续失败", ex); }
+    }
+
+    /// <summary>浮窗停播：Esc / × / 拖出 / 热键再按一次 / 悬停离开列表都走这里。</summary>
+    private void QuickStop()
+    {
+        try
+        {
+            _audio.Stop();
+            PlayerLabel.Text = "悬停任意音效即可循环试听";
+        }
+        catch (Exception ex) { Log.Warn("快捷搜索", "停止失败", ex); }
     }
 }

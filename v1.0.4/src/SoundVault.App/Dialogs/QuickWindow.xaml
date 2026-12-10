@@ -1,10 +1,10 @@
-﻿<Window x:Class="SoundVault.App.Dialogs.QuickWindow"
+<Window x:Class="SoundVault.App.Dialogs.QuickWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="快捷搜索" Width="900" Height="620"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
         AllowsTransparency="True" Background="Transparent"
-        WindowStartupLocation="Manual">
+        WindowStartupLocation="Manual" PreviewKeyDown="Window_PreviewKeyDown">
     <Border CornerRadius="{DynamicResource R12}" Background="{DynamicResource OverlayBg}" BorderBrush="{DynamicResource PanelBorder}"
             BorderThickness="1" MouseLeftButtonDown="Window_MouseDown">
         <Border.Effect>
@@ -38,11 +38,14 @@
                 </Border>
             </Grid>
 
-            <Border Grid.Row="1" Height="42" CornerRadius="{DynamicResource R9}" Background="{DynamicResource SearchBg}"
-                    BorderBrush="{DynamicResource PanelBorder}" BorderThickness="1">
+            <!-- 点外框 / 放大镜也要真把光标送进 Box，否则焦点还留在列表上，按空格会变成播/停 -->
+            <Border x:Name="SearchBoxArea" Grid.Row="1" Height="42" CornerRadius="{DynamicResource R9}"
+                    Background="{DynamicResource SearchBg}" BorderBrush="{DynamicResource PanelBorder}"
+                    BorderThickness="1" MouseLeftButtonDown="SearchBoxArea_MouseDown">
                 <Grid>
                     <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="{DynamicResource FontCard}" Margin="8,0,0,0"
-                               VerticalAlignment="Center" Foreground="{DynamicResource TextTertiary}"/>
+                               VerticalAlignment="Center" IsHitTestVisible="False"
+                               Foreground="{DynamicResource TextTertiary}"/>
                     <TextBox x:Name="Box" Margin="8,0" Background="Transparent" BorderThickness="0"
                              VerticalContentAlignment="Center" FontSize="{DynamicResource FontInput}"
                              Foreground="{DynamicResource TextPrimary}" CaretBrush="{DynamicResource Accent}"
@@ -52,15 +55,32 @@
 
             <ListBox x:Name="List" Grid.Row="2" Margin="0,8,0,0" Background="Transparent" BorderThickness="0"
                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                     MouseDoubleClick="List_DoubleClick" KeyDown="List_KeyDown"
+                     MouseDoubleClick="List_DoubleClick" KeyDown="List_KeyDown" MouseLeave="List_MouseLeave"
                      PreviewMouseLeftButtonDown="List_PreviewDown" PreviewMouseMove="List_PreviewMove"
                      PreviewMouseLeftButtonUp="List_PreviewUp">
                 <ListBox.ItemContainerStyle>
-        <Style TargetType="ListBoxItem" BasedOn="{StaticResource List.Plain}"/>
+                    <!-- 复用官方行样式 List.Row（悬停 HoverBg / 选中 AccentSoft 圆角底板）。
+                         List.Row 默认 Focusable=False + 高 32，这里按浮窗的双行文本改：
+                         · Auto 高：随字号缩放自适配，不切第二行
+                         · Padding 8,4：复用已有组合，不新增 Padding 种类
+                         · Focusable=True：点行后键盘焦点能离开搜索框（否则空格还在打 Box）
+                         · 选中再加重一档字重：深浅主题下都能一眼看出选中行 -->
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource List.Row}">
+                        <Setter Property="Height" Value="Auto"/>
+                        <Setter Property="Padding" Value="8,4"/>
+                        <Setter Property="Focusable" Value="True"/>
+                        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
                 </ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate>
                     <DataTemplate>
-                        <Grid>
+                        <!-- 透明底是为了整行都能命中：悬停试听 / 拖拽都按"行"算，不留缝 -->
+                        <Grid Background="Transparent" MouseEnter="Item_MouseEnter" MouseLeave="Item_MouseLeave">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
@@ -78,10 +98,36 @@
                 </ListBox.ItemTemplate>
             </ListBox>
 
-            <TextBlock x:Name="Hint" Grid.Row="3" Margin="0,8,0,0" FontSize="{DynamicResource FontSide}"
-                       Foreground="{DynamicResource TextTertiary}"
-                       Text="回车试听第一条 · ↑↓ 选择 · Esc 关闭"/>
+            <!-- 底栏：提示 + 两个克制的开关（默认关）+ 右下角拖拽改变大小 -->
+            <Grid Grid.Row="3" Margin="0,8,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="Hint" FontSize="{DynamicResource FontSide}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextTertiary}"
+                           Text="回车播停 · 列表空格播停 · ↑↓ 选择 · Esc 关闭"/>
+                <CheckBox x:Name="AutoHideToggle" Grid.Column="1" Content="拖出后隐藏" Margin="0,0,8,0"
+                          MinHeight="26" VerticalAlignment="Center" FontSize="{DynamicResource FontSide}"
+                          Foreground="{DynamicResource TextTertiary}" Focusable="False"
+                          ToolTip="拖到 DAW / 资源管理器松手后自动收起浮窗"
+                          Checked="Options_Changed" Unchecked="Options_Changed"/>
+                <CheckBox x:Name="HoverToggle" Grid.Column="2" Content="悬停试听" Margin="0,0,8,0"
+                          MinHeight="26" VerticalAlignment="Center" FontSize="{DynamicResource FontSide}"
+                          Foreground="{DynamicResource TextTertiary}" Focusable="False"
+                          ToolTip="鼠标在某一条上停约 150ms 后自动试听，离开列表即停"
+                          Checked="Options_Changed" Unchecked="Options_Changed"/>
+                <Border x:Name="Grip" Grid.Column="3" Width="16" Height="16" Background="Transparent"
+                        Cursor="SizeNWSE" ToolTip="拖动调整窗口大小"
+                        MouseLeftButtonDown="Grip_MouseDown" MouseMove="Grip_MouseMove"
+                        MouseLeftButtonUp="Grip_MouseUp" LostMouseCapture="Grip_LostCapture">
+                    <Path Data="M 13,3 L 3,13 M 13,7 L 7,13 M 13,11 L 11,13" Stretch="Fill"
+                          Stroke="{DynamicResource TextTertiary}" StrokeThickness="1.5"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                </Border>
+            </Grid>
         </Grid>
     </Border>
 </Window>
-

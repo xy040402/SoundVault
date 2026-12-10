@@ -56,6 +56,12 @@
     <Compile Include="..\..\src\SoundVault.App\Services\MetadataReader.cs" Link="Services\MetadataReader.cs" />
     
     <!-- 1.0.4.5 LLM 翻译：提示词构造与回复解析（纯函数） -->
+
+    <!-- PR1 快捷浮窗（Issue #2）：尺寸 4px 网格 / 工作区夹紧 / 播放态（纯逻辑） -->
+    <Compile Include="..\..\src\SoundVault.App\Dialogs\QuickWindowLogic.cs" Link="Dialogs\QuickWindowLogic.cs" />
+    <!-- Store 的四个新字段（尺寸 + 两个开关）默认值与老配置兼容 -->
+    <Compile Include="..\..\src\SoundVault.App\Services\Store.cs" Link="Services\Store.cs" />
+    <Compile Include="..\..\src\SoundVault.App\Services\ViewTab.cs" Link="Services\ViewTab.cs" />
     
     <!-- 测试本体 FxTests.cs 由 SDK 默认 glob 自动纳入（和 Program.cs 一样），这里只列被测源码 -->
   </ItemGroup>
